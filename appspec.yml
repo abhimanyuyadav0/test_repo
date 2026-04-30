@@ -1,0 +1,23 @@
+# CodePipeline EC2 Deploy uses a subset of AppSpec; keys like `os`, `permissions`,
+# and `file_exists_behavior` are ignored (see deploy logs). Keep this minimal.
+version: 0.0
+
+files:
+  - source: /
+    destination: /opt/master-backend
+
+hooks:
+  ApplicationStop:
+    - location: scripts/stop_app.sh
+      timeout: 300
+      runas: ec2-user
+
+  AfterInstall:
+    - location: scripts/install_deps.sh
+      timeout: 600
+      runas: ec2-user
+
+  ApplicationStart:
+    - location: scripts/start_app.sh
+      timeout: 300
+      runas: ec2-user

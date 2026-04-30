@@ -1,0 +1,52 @@
+version: 0.2
+
+# CodeBuild image must support runtime-versions (e.g. amazonlinux2023-x86_64-standard:3.0).
+# Do not use the minimal "base" AMI image — it has no Node.js.
+runtime-versions:
+  nodejs: 20
+
+phases:
+  install:
+    commands:
+      - echo "Node $(node -v), npm $(npm -v)"
+  pre_build:
+    commands:
+      # Same logic as scripts/install_deps.sh on EC2; commit package-lock.json for reproducible npm ci.
+      - |
+        if [ -f package-lock.json ]; then
+          npm ci --omit=dev
+        else
+          npm install --omit=dev --no-audit --no-fund
+        fi
+  build:
+    commands:
+      - echo "Production install complete (node_modules + app)"
+  post_build:
+    commands:
+      - echo "Post-build finished at $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      # No CodeDeploy: publish build to S3, then pull on EC2 (scripts/ec2-deploy-from-s3.sh) or trigger SSM.
+      - |
+        if [ -n "${DEPLOY_ARTIFACT_BUCKET:-}" ]; then
+          PREFIX="${DEPLOY_S3_PREFIX:-master-backend/latest}"
+          echo "Syncing to s3://${DEPLOY_ARTIFACT_BUCKET}/${PREFIX}/"
+          aws s3 sync . "s3://${DEPLOY_ARTIFACT_BUCKET}/${PREFIX}/" \
+            --exclude ".git/*" \
+            --exclude ".cursor/*" \
+            --exclude "*.swp" \
+            --exclude ".env" \
+            --exclude ".env.*"
+        else
+          echo "DEPLOY_ARTIFACT_BUCKET unset — skipping S3 publish (set for deploy without CodeDeploy)."
+        fi
+
+artifacts:
+  files:
+    - "**/*"
+  exclude-paths:
+    - ".git/**/*"
+    - ".cursor/**/*"
+    - "**/*.swp"
+
+cache:
+  paths:
+    - "node_modules/**/*"

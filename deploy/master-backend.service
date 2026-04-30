@@ -1,0 +1,27 @@
+[Unit]
+Description=Master Backend API (Node.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/opt/master-backend
+
+# Uncomment if you store secrets in a file on the instance:
+# EnvironmentFile=/opt/master-backend/.env
+
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/master-backend/index.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=master-backend
+
+# Hardening (optional)
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target
